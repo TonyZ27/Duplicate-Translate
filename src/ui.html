@@ -1,0 +1,41 @@
+<script>
+  onmessage = async (event) => {
+    const pluginMessage = event.data.pluginMessage;
+
+    if (pluginMessage.type === 'translate-text') {
+      const { id, text } = pluginMessage;
+      
+      try {
+        // 使用 encodeURIComponent 处理换行符和特殊字符
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+        
+        const response = await fetch(url);
+        const json = await response.json();
+        
+        // ============================================================
+        // 🔥 修复点：处理多行文本
+        // ============================================================
+        if (json && json[0]) {
+          // json[0] 是一个数组，包含了被切分的所有句子
+          // 我们遍历它，把每一句的翻译结果 (item[0]) 拼起来
+          let translatedText = "";
+          
+          json[0].forEach(item => {
+            if (item && item[0]) {
+              translatedText += item[0];
+            }
+          });
+          
+          // 将拼接完整的翻译文本发回给 code.js
+          parent.postMessage({ pluginMessage: { type: 'translation-result', id, translatedText } }, '*');
+        }
+        // ============================================================
+        
+      } catch (error) {
+        console.error("Translation error:", error);
+        // 可选：如果翻译失败，发回原文本，避免一直在 loading
+        // parent.postMessage({ pluginMessage: { type: 'translation-result', id, translatedText: text } }, '*');
+      }
+    }
+  };
+</script>
